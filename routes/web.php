@@ -15,6 +15,10 @@ use App\Http\Controllers\Pelanggan\DashboardController as PelangganDashboardCont
 use App\Http\Controllers\Pelanggan\KeranjangController;
 use App\Http\Controllers\Pelanggan\PemesananController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Admin\AlatController;
+use App\Http\Controllers\Admin\LaporanController;
+use App\Http\Controllers\Admin\PenjualanController;
+use App\Http\Controllers\Admin\RestockController;
 
 Route::get('/', function () {
     if (auth()->check() && auth()->user()->isAdmin()) {
@@ -68,6 +72,19 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/verifikasi', [VerifikasiController::class, 'index'])->name('verifikasi.index');
     Route::patch('/verifikasi/{pesanan}/setujui', [VerifikasiController::class, 'setujui'])->name('verifikasi.setujui');
     Route::patch('/verifikasi/{pesanan}/tolak', [VerifikasiController::class, 'tolak'])->name('verifikasi.tolak');
+
+    // M3 Alat
+    Route::resource('alat', AlatController::class)->except(['show']);
+
+    // T4 Penjualan alat (stok berkurang)
+    Route::resource('penjualan', PenjualanController::class)->only(['index', 'create', 'store', 'show']);
+
+    // T5 Restock (stok bertambah)
+    Route::resource('restock', RestockController::class)->only(['index', 'create', 'store']);
+
+    // Laporan Query Builder
+    Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
+
 });
 
 // Area pelanggan

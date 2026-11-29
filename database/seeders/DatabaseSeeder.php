@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
             PenggunaSeeder::class,
             JenisLapanganSeeder::class,
             LapanganSeeder::class,
+            AlatSeeder::class,
         ]);
     }
 }
