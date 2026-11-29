@@ -152,6 +152,9 @@ $akhirBermain = $pesanan->waktuSelesaiBermain();
                 ({{ $akhirBermain->translatedFormat('d M Y, H:i') }} WIB).
             </p>
             @endunless
+            {{-- Tombol jual alat (dari paket Anggota 3) --}}
+            <a href="{{ route('admin.penjualan.create', ['kode' => $pesanan->kode_pesanan]) }}"
+            class="rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800">Jual alat untuk pesanan ini</a>
         </div>
         @elseif ($pesanan->status_pesanan === 'selesai')
         <div class="rounded-2xl bg-slate-100 p-4 text-center text-sm font-semibold text-slate-500">

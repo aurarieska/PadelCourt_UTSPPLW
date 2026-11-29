@@ -23,6 +23,11 @@
         ['Pesanan Walk-in', 'admin.walkin.create', 'admin.walkin.*', 'user-plus'],
         ['Semua Pesanan', 'admin.pesanan.index', 'admin.pesanan.*', 'clipboard-list'],
         ['Jenis Lapangan', 'admin.jenis-lapangan.index', 'admin.jenis-lapangan.*', 'tags'],
+        ['Alat', 'admin.alat.index', 'admin.alat.*', 'package'],
+        ['Penjualan Alat', 'admin.penjualan.index', 'admin.penjualan.*', 'shopping-cart'],
+        ['Restock', 'admin.restock.index', 'admin.restock.*', 'truck'],
+        ['Laporan', 'admin.laporan.index', 'admin.laporan.*', 'bar-chart-3'],
+
     ];
 @endphp
 
@@ -93,3 +98,4 @@
 @stack('scripts')
 </body>
 </html>
+
