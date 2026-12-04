@@ -5,20 +5,18 @@ namespace App\Http\Controllers\Pelanggan;
 use App\Http\Controllers\Controller;
 use App\Models\Keranjang;
 use App\Models\Pesanan;
-use App\Models\Transaksi;
 use Carbon\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use App\Services\MidtransService;
+use Illuminate\Http\JsonResponse;
 
-/**
- * T1 - Pemesanan daring (header-detail, disimpan dengan DB::transaction()).
- * Alur: keranjang -> checkout -> unggah bukti -> (admin memverifikasi di T2).
- */
+// T1 - Pemesanan daring (header-detail, disimpan dengan DB::transaction()).
+// Alur: keranjang -> checkout -> unggah bukti -> (admin memverifikasi di T2).
 class PemesananController extends Controller
 {
     public function checkout(): RedirectResponse
@@ -89,45 +87,44 @@ class PemesananController extends Controller
         return view('pesanan.show', compact('pesanan'));
     }
 
-    public function bayar(Request $request, Pesanan $pesanan): RedirectResponse
+    // Membuat Snap Token (dipanggil lewat fetch dari tombol "Bayar sekarang")
+    public function bayar(Pesanan $pesanan, MidtransService $midtrans): JsonResponse
     {
         $this->pastikanMilikSaya($pesanan);
 
-        $request->validate(
-            ['bukti' => 'required|image|mimes:jpg,jpeg,png|max:5120'],
-            ['bukti.required' => 'Bukti pembayaran wajib diunggah.', 'bukti.image' => 'Berkas harus berupa gambar.',
-             'bukti.mimes' => 'Format harus JPG atau PNG.', 'bukti.max' => 'Ukuran maksimal 5 MB.']
+        if ($pesanan->status_pesanan !== Pesanan::STATUS_MENUNGGU_PEMBAYARAN) {
+            return response()->json(['pesan' => 'Pesanan ini tidak dapat dibayar lagi.'], 422);
+        }
+        if ($pesanan->batas_bayar && $pesanan->batas_bayar->isPast()) {
+            return response()->json(['pesan' => 'Batas waktu pembayaran sudah lewat.'], 422);
+        }
+
+        try {
+            if (! $pesanan->snap_token) {
+                $pesanan->update(['snap_token' => $midtrans->buatSnapToken($pesanan)]);
+            }
+        } catch (\Throwable $e) {
+            report($e);
+            return response()->json(['pesan' => 'Gagal menghubungi layanan pembayaran. Coba lagi.'], 502);
+        }
+
+        return response()->json(['token' => $pesanan->snap_token]);
+    }
+
+    // Dipanggil setelah popup ditutup, atau lewat tombol "Cek status pembayaran"
+    public function cek(Pesanan $pesanan, MidtransService $midtrans): RedirectResponse
+    {
+        $this->pastikanMilikSaya($pesanan);
+
+        $midtrans->sinkronkan($pesanan);
+        $pesanan->refresh();
+
+        return redirect()->route('pelanggan.pesanan.show', $pesanan)->with(
+            $pesanan->status_pesanan === Pesanan::STATUS_TERVERIFIKASI ? 'sukses' : 'galat',
+            $pesanan->status_pesanan === Pesanan::STATUS_TERVERIFIKASI
+                ? 'Pembayaran berhasil. Sampai jumpa di lapangan!'
+                : 'Pembayaran belum terkonfirmasi. Jika sudah membayar, tunggu sebentar lalu cek status lagi.'
         );
-
-        $nama = $request->file('bukti')->hashName();
-
-        $pesan = DB::transaction(function () use ($pesanan, $request, $nama) {
-            $p = Pesanan::lockForUpdate()->findOrFail($pesanan->id_pesanan);
-
-            if ($p->status_pesanan !== Pesanan::STATUS_MENUNGGU_PEMBAYARAN) {
-                return 'Pesanan ini tidak dapat dibayar lagi.';
-            }
-            if ($p->batas_bayar && $p->batas_bayar->isPast()) {
-                return 'Batas waktu pembayaran sudah lewat.';
-            }
-
-            $request->file('bukti')->storeAs('bukti', $nama, 'public');
-
-            Transaksi::create([
-                'id_pesanan' => $p->id_pesanan,
-                'tanggal_bayar' => now(),
-                'metode_pembayaran' => 'QRIS',
-                'jumlah_bayar' => $p->total_harga,
-                'bukti_bayar' => $nama,
-            ]);
-            $p->update(['status_pesanan' => Pesanan::STATUS_MENUNGGU_VERIFIKASI]);
-
-            return null;
-        });
-
-        return $pesan
-            ? back()->with('galat', $pesan)
-            : back()->with('sukses', 'Bukti terkirim. Menunggu verifikasi admin.');
     }
 
     public function batal(Pesanan $pesanan): RedirectResponse
