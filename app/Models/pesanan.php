@@ -32,6 +32,7 @@ class Pesanan extends Model
         'status_pesanan',
         'alasan_batal',
         'catatan_batal',
+        'snap_token',
     ];
 
     protected function casts(): array
