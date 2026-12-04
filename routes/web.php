@@ -19,6 +19,7 @@ use App\Http\Controllers\Admin\AlatController;
 use App\Http\Controllers\Admin\LaporanController;
 use App\Http\Controllers\Admin\PenjualanController;
 use App\Http\Controllers\Admin\RestockController;
+use App\Http\Controllers\MidtransNotifikasiController;
 
 Route::get('/', function () {
     if (auth()->check() && auth()->user()->isAdmin()) {
@@ -39,6 +40,8 @@ Route::middleware('guest')->group(function () {
 Route::post('/logout', [AuthController::class, 'logout'])
     ->middleware('auth')
     ->name('logout');
+
+Route::post('/midtrans/notifikasi', MidtransNotifikasiController::class)->name('midtrans.notifikasi');
 
 // Katalog
 Route::get('/katalog', [KatalogController::class, 'index'])->name('katalog.index');
@@ -84,7 +87,6 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
     // Laporan Query Builder
     Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
-
 });
 
 // Area pelanggan
@@ -103,5 +105,6 @@ Route::middleware(['auth', 'role:pelanggan'])->name('pelanggan.')->group(functio
     Route::get('/pesanan-saya', [PemesananController::class, 'index'])->name('pesanan.index');
     Route::get('/pesanan-saya/{pesanan}', [PemesananController::class, 'show'])->name('pesanan.show');
     Route::post('/pesanan-saya/{pesanan}/bayar', [PemesananController::class, 'bayar'])->name('pesanan.bayar');
+    Route::get('/pesanan-saya/{pesanan}/cek', [PemesananController::class, 'cek'])->name('pesanan.cek');
     Route::patch('/pesanan-saya/{pesanan}/batal', [PemesananController::class, 'batal'])->name('pesanan.batal');
 });

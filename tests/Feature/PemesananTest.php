@@ -3,8 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Pesanan;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
+use App\Services\MidtransService;
 
 class PemesananTest extends PadelTestCase
 {
@@ -45,48 +44,82 @@ class PemesananTest extends PadelTestCase
             ->assertForbidden();
     }
 
-    public function test_alur_bukti_bayar_hingga_disetujui_admin(): void
+    // Mock hanya dua pemanggilan ke Midtrans; logika sinkronkan() tetap yang asli.
+    private function mockMidtrans(array $status = []): void
     {
-        Storage::fake('public');
-        $pelanggan = $this->buatPengguna();
-        $admin = $this->buatPengguna('admin');
-        $pesanan = $this->pesanSesi($pelanggan, $this->buatLapangan());
-
-        $this->actingAs($pelanggan)->post(route('pelanggan.pesanan.bayar', $pesanan), [
-            'bukti' => UploadedFile::fake()->image('bukti.jpg'),
-        ])->assertSessionHas('sukses');
-
-        $this->assertSame('menunggu verifikasi', $pesanan->fresh()->status_pesanan);
-        $this->assertDatabaseHas('transaksi', ['id_pesanan' => $pesanan->id_pesanan, 'metode_pembayaran' => 'QRIS']);
-
-        $this->actingAs($admin)->patch(route('admin.verifikasi.setujui', $pesanan))->assertSessionHas('sukses');
-
-        $this->assertSame('terverifikasi', $pesanan->fresh()->status_pesanan);
-        $this->assertSame($admin->id_pengguna, $pesanan->fresh()->transaksi->id_admin);
+        $this->partialMock(MidtransService::class, function ($mock) use ($status) {
+            $mock->shouldReceive('buatSnapToken')->andReturn('token-tes');
+            $mock->shouldReceive('statusTransaksi')->andReturn((object) $status);
+        });
     }
 
-    public function test_penolakan_wajib_beralasan_dan_membuka_kembali_jadwal(): void
+    public function test_pembayaran_midtrans_membuat_token_lalu_lunas_otomatis(): void
     {
-        Storage::fake('public');
         $pelanggan = $this->buatPengguna();
-        $admin = $this->buatPengguna('admin');
         $pesanan = $this->pesanSesi($pelanggan, $this->buatLapangan());
 
-        $this->actingAs($pelanggan)->post(route('pelanggan.pesanan.bayar', $pesanan), [
-            'bukti' => UploadedFile::fake()->image('bukti.jpg'),
+        $this->mockMidtrans([
+            'transaction_status' => 'settlement',
+            'fraud_status' => 'accept',
+            'gross_amount' => '100000.00',
         ]);
 
-        $this->actingAs($admin)->patch(route('admin.verifikasi.tolak', $pesanan), [])
-            ->assertSessionHasErrors('catatan_batal');
+        $this->actingAs($pelanggan)->postJson(route('pelanggan.pesanan.bayar', $pesanan))
+            ->assertOk()
+            ->assertJson(['token' => 'token-tes']);
 
-        $this->actingAs($admin)->patch(route('admin.verifikasi.tolak', $pesanan), [
-            'catatan_batal' => 'Bukti tidak jelas',
-        ]);
+        $this->assertSame('token-tes', $pesanan->fresh()->snap_token);
+        $this->assertSame(Pesanan::STATUS_MENUNGGU_PEMBAYARAN, $pesanan->fresh()->status_pesanan);
+
+        $this->actingAs($pelanggan)->get(route('pelanggan.pesanan.cek', $pesanan))
+            ->assertSessionHas('sukses');
 
         $pesanan->refresh();
-        $this->assertSame('batal', $pesanan->status_pesanan);
-        $this->assertSame('ditolak', $pesanan->alasan_batal);
+        $this->assertSame(Pesanan::STATUS_TERVERIFIKASI, $pesanan->status_pesanan);
+        $this->assertDatabaseHas('transaksi', [
+            'id_pesanan' => $pesanan->id_pesanan,
+            'metode_pembayaran' => 'QRIS',
+            'jumlah_bayar' => 100000,
+            'id_admin' => null, // otomatis oleh sistem, bukan admin
+        ]);
+    }
+
+    public function test_notifikasi_kedaluwarsa_membatalkan_pesanan_dan_membuka_jadwal(): void
+    {
+        $pesanan = $this->pesanSesi($this->buatPengguna(), $this->buatLapangan());
+
+        $this->mockMidtrans(['transaction_status' => 'expire', 'gross_amount' => '100000.00']);
+
+        $this->postJson(route('midtrans.notifikasi'), ['order_id' => $pesanan->kode_pesanan])->assertOk();
+
+        $pesanan->refresh();
+        $this->assertSame(Pesanan::STATUS_BATAL, $pesanan->status_pesanan);
+        $this->assertSame('kedaluwarsa', $pesanan->alasan_batal);
         $this->assertFalse((bool) $pesanan->detail()->first()->aktif);
+        $this->assertDatabaseMissing('transaksi', ['id_pesanan' => $pesanan->id_pesanan]);
+    }
+
+    public function test_nominal_tidak_cocok_dari_midtrans_diabaikan(): void
+    {
+        $pesanan = $this->pesanSesi($this->buatPengguna(), $this->buatLapangan());
+
+        $this->mockMidtrans(['transaction_status' => 'settlement', 'fraud_status' => 'accept', 'gross_amount' => '1.00']);
+
+        $this->postJson(route('midtrans.notifikasi'), ['order_id' => $pesanan->kode_pesanan])->assertOk();
+
+        $this->assertSame(Pesanan::STATUS_MENUNGGU_PEMBAYARAN, $pesanan->fresh()->status_pesanan);
+        $this->assertDatabaseMissing('transaksi', ['id_pesanan' => $pesanan->id_pesanan]);
+    }
+
+    public function test_pelanggan_lain_tidak_dapat_membayar_pesanan_orang(): void
+    {
+        $pesanan = $this->pesanSesi($this->buatPengguna(), $this->buatLapangan());
+
+        $this->mockMidtrans();
+
+        $this->actingAs($this->buatPengguna())
+            ->postJson(route('pelanggan.pesanan.bayar', $pesanan))
+            ->assertForbidden();
     }
 
     public function test_pesanan_kedaluwarsa_dibatalkan_scheduler(): void
