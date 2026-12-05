@@ -2,7 +2,6 @@
 <?php
 
 use App\Http\Controllers\Admin\JenisLapanganController;
-use App\Http\Controllers\Admin\VerifikasiController;
 use App\Http\Controllers\RegistrasiController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\LapanganController;
@@ -70,11 +69,6 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::resource('jenis-lapangan', JenisLapanganController::class)
         ->except(['show'])
         ->parameters(['jenis-lapangan' => 'jenis']);
-
-    // T2 Verifikasi pembayaran
-    Route::get('/verifikasi', [VerifikasiController::class, 'index'])->name('verifikasi.index');
-    Route::patch('/verifikasi/{pesanan}/setujui', [VerifikasiController::class, 'setujui'])->name('verifikasi.setujui');
-    Route::patch('/verifikasi/{pesanan}/tolak', [VerifikasiController::class, 'tolak'])->name('verifikasi.tolak');
 
     // M3 Alat
     Route::resource('alat', AlatController::class)->except(['show']);

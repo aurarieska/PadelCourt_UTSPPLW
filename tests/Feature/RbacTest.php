@@ -11,11 +11,13 @@ class RbacTest extends PadelTestCase
 
     public function test_guest_dialihkan_ke_login_pada_halaman_terlindungi(): void
     {
-        foreach ([
-            route('admin.verifikasi.index'),
-            route('pelanggan.keranjang.index'),
-            route('pelanggan.dashboard'),
-        ] as $url) {
+        foreach (
+            [
+                route('admin.pesanan.index'),
+                route('pelanggan.keranjang.index'),
+                route('pelanggan.dashboard'),
+            ] as $url
+        ) {
             $this->get($url)->assertRedirect(route('login'));
         }
     }
@@ -24,7 +26,7 @@ class RbacTest extends PadelTestCase
     {
         $pelanggan = $this->buatPengguna('pelanggan');
 
-        $this->actingAs($pelanggan)->get(route('admin.verifikasi.index'))->assertForbidden();
+        $this->actingAs($pelanggan)->get(route('admin.pesanan.index'))->assertForbidden();
         $this->actingAs($pelanggan)->get(route('admin.jenis-lapangan.index'))->assertForbidden();
     }
 
@@ -39,6 +41,6 @@ class RbacTest extends PadelTestCase
     {
         $admin = $this->buatPengguna('admin');
 
-        $this->actingAs($admin)->get(route('admin.verifikasi.index'))->assertOk();
+        $this->actingAs($admin)->get(route('admin.pesanan.index'))->assertOk();
     }
 }
