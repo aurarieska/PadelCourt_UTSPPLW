@@ -11,13 +11,11 @@ class RbacTest extends PadelTestCase
 
     public function test_guest_dialihkan_ke_login_pada_halaman_terlindungi(): void
     {
-        foreach (
-            [
-                route('admin.pesanan.index'),
-                route('pelanggan.keranjang.index'),
-                route('pelanggan.dashboard'),
-            ] as $url
-        ) {
+        foreach ([
+            route('admin.pesanan.index'),
+            route('pelanggan.keranjang.index'),
+            route('pelanggan.dashboard'),
+        ] as $url) {
             $this->get($url)->assertRedirect(route('login'));
         }
     }
