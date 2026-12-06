@@ -77,9 +77,8 @@ class LapanganController extends Controller
             return redirect()->route('admin.lapangan.index')->with('galat', $pesanTolak);
         }
 
-        if ($lapangan->foto) {
-            Storage::disk('public')->delete('lapangan/' . $lapangan->foto);
-        }
+        // ===== Foto lapangan =====
+        $this->hapusFotoBilaTidakDipakai($lapangan->foto, $lapangan->id_lapangan);
 
         return redirect()->route('admin.lapangan.index')
             ->with('sukses', 'Lapangan berhasil dihapus.');
@@ -100,14 +99,30 @@ class LapanganController extends Controller
         ];
 
         if ($request->hasFile('foto')) {
-            // Hapus foto lama saat diganti
-            if ($lapangan?->foto) {
-                Storage::disk('public')->delete('lapangan/' . $lapangan->foto);
+            // ===== Foto lapangan ===== hapus foto lama saat diganti
+            if ($lapangan) {
+                $this->hapusFotoBilaTidakDipakai($lapangan->foto, $lapangan->id_lapangan);
             }
 
-            $data['foto'] = basename($request->file('foto')->store('lapangan', 'public'));
+            $data['foto'] = basename($request->file('foto')->store(Lapangan::FOLDER_FOTO, 'public'));
         }
 
         return $data;
+    }
+
+    /**
+     * Pengaman: bila satu berkas tercatat di beberapa lapangan (misalnya hasil isi data manual),
+     * berkas hanya dihapus bila tidak ada lapangan lain yang masih memakainya
+     */
+    private function hapusFotoBilaTidakDipakai(?string $foto, int $idLapangan): void
+    {
+        if (! $foto) {
+            return;
+        }
+
+        $masihDipakai = Lapangan::where('foto', $foto)->where('id_lapangan', '!=', $idLapangan)->exists();
+        if (! $masihDipakai) {
+            Storage::disk('public')->delete(Lapangan::FOLDER_FOTO . '/' . $foto);
+        }
     }
 }

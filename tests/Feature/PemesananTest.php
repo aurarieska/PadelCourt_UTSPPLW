@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\Keranjang;
 use App\Models\Pesanan;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
+use Tests\Feature\Concerns\TestHelper;
 
 class PemesananTest extends PadelTestCase
 {
+    use TestHelper;
+
     public function test_checkout_membuat_header_detail_dan_mengosongkan_keranjang(): void
     {
         $pelanggan = $this->buatPengguna();
@@ -45,49 +47,8 @@ class PemesananTest extends PadelTestCase
             ->assertForbidden();
     }
 
-    public function test_alur_bukti_bayar_hingga_disetujui_admin(): void
-    {
-        Storage::fake('public');
-        $pelanggan = $this->buatPengguna();
-        $admin = $this->buatPengguna('admin');
-        $pesanan = $this->pesanSesi($pelanggan, $this->buatLapangan());
-
-        $this->actingAs($pelanggan)->post(route('pelanggan.pesanan.bayar', $pesanan), [
-            'bukti' => UploadedFile::fake()->image('bukti.jpg'),
-        ])->assertSessionHas('sukses');
-
-        $this->assertSame('menunggu verifikasi', $pesanan->fresh()->status_pesanan);
-        $this->assertDatabaseHas('transaksi', ['id_pesanan' => $pesanan->id_pesanan, 'metode_pembayaran' => 'QRIS']);
-
-        $this->actingAs($admin)->patch(route('admin.verifikasi.setujui', $pesanan))->assertSessionHas('sukses');
-
-        $this->assertSame('terverifikasi', $pesanan->fresh()->status_pesanan);
-        $this->assertSame($admin->id_pengguna, $pesanan->fresh()->transaksi->id_admin);
-    }
-
-    public function test_penolakan_wajib_beralasan_dan_membuka_kembali_jadwal(): void
-    {
-        Storage::fake('public');
-        $pelanggan = $this->buatPengguna();
-        $admin = $this->buatPengguna('admin');
-        $pesanan = $this->pesanSesi($pelanggan, $this->buatLapangan());
-
-        $this->actingAs($pelanggan)->post(route('pelanggan.pesanan.bayar', $pesanan), [
-            'bukti' => UploadedFile::fake()->image('bukti.jpg'),
-        ]);
-
-        $this->actingAs($admin)->patch(route('admin.verifikasi.tolak', $pesanan), [])
-            ->assertSessionHasErrors('catatan_batal');
-
-        $this->actingAs($admin)->patch(route('admin.verifikasi.tolak', $pesanan), [
-            'catatan_batal' => 'Bukti tidak jelas',
-        ]);
-
-        $pesanan->refresh();
-        $this->assertSame('batal', $pesanan->status_pesanan);
-        $this->assertSame('ditolak', $pesanan->alasan_batal);
-        $this->assertFalse((bool) $pesanan->detail()->first()->aktif);
-    }
+    // ===== Midtrans =====
+    // Tes pembayaran ada di tests/Feature/MidtransTest.php.
 
     public function test_pesanan_kedaluwarsa_dibatalkan_scheduler(): void
     {
@@ -100,5 +61,48 @@ class PemesananTest extends PadelTestCase
         $this->assertSame(Pesanan::STATUS_BATAL, $pesanan->status_pesanan);
         $this->assertSame('kedaluwarsa', $pesanan->alasan_batal);
         $this->assertFalse((bool) $pesanan->detail()->first()->aktif);
+    }
+
+    public function test_pelanggan_menghapus_sesi_keranjang_miliknya_saja(): void
+    {
+        $pemilik = $this->buatPengguna();
+        $lapangan = $this->buatLapangan();
+        $this->actingAs($pemilik)->post(route('pelanggan.keranjang.store'), [
+            'id_lapangan' => $lapangan->id_lapangan,
+            'tanggal_main' => $this->tanggalBesok(),
+            'jam_mulai' => '10:00',
+        ])->assertSessionHas('sukses');
+        $item = Keranjang::where('id_pengguna', $pemilik->id_pengguna)->firstOrFail();
+
+        $this->actingAs($this->buatPengguna())->delete(route('pelanggan.keranjang.destroy', $item))->assertForbidden();
+        $this->assertDatabaseHas('keranjang', ['id_keranjang' => $item->id_keranjang]);
+
+        $this->actingAs($pemilik)->delete(route('pelanggan.keranjang.destroy', $item))->assertSessionHas('sukses');
+        $this->assertDatabaseMissing('keranjang', ['id_keranjang' => $item->id_keranjang]);
+    }
+
+    public function test_admin_menandai_selesai_hanya_setelah_seluruh_sesi_berakhir(): void
+    {
+        $admin = $this->buatPengguna('admin');
+        $pelanggan = $this->buatPengguna();
+        $lapangan = $this->buatLapangan();
+
+        // Sesi masih akan datang: ditolak
+        $nanti = $this->buatPesananLunas($pelanggan, $lapangan, [[$this->hariKe(2), '10:00']]);
+        $this->actingAs($admin)->patch(route('admin.pesanan.selesai', $nanti))
+            ->assertSessionHas('galat', 'Pesanan baru dapat ditandai selesai setelah waktu bermain seluruh sesi berakhir.');
+        $this->assertSame(Pesanan::STATUS_TERVERIFIKASI, $nanti->fresh()->status_pesanan);
+
+        // Belum lunas: ditolak
+        $belumBayar = $this->buatPesananLunas($pelanggan, $lapangan, [[$this->hariKe(-1), '10:00']], Pesanan::STATUS_MENUNGGU_PEMBAYARAN);
+        $this->actingAs($admin)->patch(route('admin.pesanan.selesai', $belumBayar))
+            ->assertSessionHas('galat', 'Hanya pesanan berstatus terverifikasi yang dapat ditandai selesai.');
+
+        // Sesi sudah lewat dan lunas: berhasil
+        $lewat = $this->buatPesananLunas($pelanggan, $lapangan, [[$this->hariKe(-1), '11:00']]);
+        $this->actingAs($admin)->patch(route('admin.pesanan.selesai', $lewat))
+            ->assertRedirect(route('admin.pesanan.show', $lewat))
+            ->assertSessionHas('sukses');
+        $this->assertSame(Pesanan::STATUS_SELESAI, $lewat->fresh()->status_pesanan);
     }
 }

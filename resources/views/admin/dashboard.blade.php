@@ -7,7 +7,7 @@
     <p class="mt-1 text-sm text-slate-500">{{ now()->translatedFormat('l, d F Y') }}</p>
 
     {{-- Empat kartu ringkasan (KF-25) --}}
-    <div class="mt-6 grid grid-cols-4 gap-4">
+    <div class="mt-6 grid grid-cols-5 gap-4">
         <div class="rounded-2xl bg-white p-5 shadow-sm">
             <p class="text-xs font-medium text-slate-500">Total Pendapatan</p>
             <p class="mt-2 text-2xl font-extrabold text-teal-800">Rp{{ number_format($totalPendapatan, 0, ',', '.') }}</p>
@@ -17,9 +17,13 @@
             <p class="mt-2 text-2xl font-extrabold">{{ $jumlahPesanan }}</p>
         </div>
         <div class="rounded-2xl bg-white p-5 shadow-sm">
-            <p class="text-xs font-medium text-slate-500">Menunggu Verifikasi</p>
-            <p class="mt-2 text-2xl font-extrabold">{{ $menungguVerifikasi }}</p>
+            <p class="text-xs font-medium text-slate-500">Menunggu Pembayaran</p>
+            <p class="mt-2 text-2xl font-extrabold">{{ $menungguPembayaran }}</p>
         </div>
+        <a href="{{ route('admin.reschedule.index') }}" class="rounded-2xl bg-white p-5 shadow-sm hover:ring-2 hover:ring-teal-600">
+            <p class="text-xs font-medium text-slate-500">Reschedule Menunggu</p>
+            <p class="mt-2 text-2xl font-extrabold {{ $rescheduleMenunggu ? 'text-amber-600' : '' }}">{{ $rescheduleMenunggu }}</p>
+        </a>
         <div class="rounded-2xl bg-white p-5 shadow-sm">
             <p class="text-xs font-medium text-slate-500">Lapangan Aktif</p>
             <p class="mt-2 text-2xl font-extrabold">{{ $lapanganAktif }}</p>

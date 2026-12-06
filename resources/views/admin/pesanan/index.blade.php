@@ -6,8 +6,8 @@
 @php
 $tabs = [
 'semua' => 'Semua',
-'menunggu-verifikasi' => 'Menunggu Verifikasi',
-'terverifikasi' => 'Terverifikasi',
+'menunggu-pembayaran' => 'Menunggu Pembayaran',
+'terverifikasi' => 'Lunas',
 'selesai' => 'Selesai',
 'batal' => 'Batal',
 ];

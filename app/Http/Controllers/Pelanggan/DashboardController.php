@@ -16,7 +16,8 @@ class DashboardController extends Controller
 
         $total = Pesanan::where('id_pengguna', $id)->count();
         $menungguBayar = Pesanan::where('id_pengguna', $id)->where('status_pesanan', Pesanan::STATUS_MENUNGGU_PEMBAYARAN)->count();
-        $menungguVerifikasi = Pesanan::where('id_pengguna', $id)->where('status_pesanan', Pesanan::STATUS_MENUNGGU_VERIFIKASI)->count();
+        // ====='Menunggu verifikasi' diganti 'Lunas' (pembayaran otomatis lewat Midtrans) =====
+        $lunas = Pesanan::where('id_pengguna', $id)->where('status_pesanan', Pesanan::STATUS_TERVERIFIKASI)->count();
 
         $mendatang = DetailPesanan::with('lapangan')
             ->whereHas('pesanan', fn ($q) => $q->where('id_pengguna', $id)->where('status_pesanan', Pesanan::STATUS_TERVERIFIKASI))
@@ -24,6 +25,6 @@ class DashboardController extends Controller
             ->orderBy('tanggal_main')->orderBy('jam_mulai')
             ->limit(5)->get();
 
-        return view('pelanggan.dashboard', compact('total', 'menungguBayar', 'menungguVerifikasi', 'mendatang'));
+        return view('pelanggan.dashboard', compact('total', 'menungguBayar', 'lunas', 'mendatang'));
     }
 }

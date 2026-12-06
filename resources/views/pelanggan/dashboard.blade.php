@@ -6,7 +6,7 @@
 <h1 class="text-2xl font-extrabold">Halo, {{ auth()->user()->nama_pengguna }}</h1>
 
 <div class="mt-6 grid gap-4 sm:grid-cols-3">
-    @foreach ([['Total pesanan', $total], ['Menunggu pembayaran', $menungguBayar], ['Menunggu verifikasi', $menungguVerifikasi]] as [$label, $nilai])
+    @foreach ([['Total pesanan', $total], ['Menunggu pembayaran', $menungguBayar], ['Lunas (akan bermain)', $lunas]] as [$label, $nilai])
         <div class="rounded-2xl bg-white p-6 shadow-sm">
             <p class="text-sm text-slate-500">{{ $label }}</p>
             <p class="mt-2 text-3xl font-extrabold text-teal-800">{{ $nilai }}</p>

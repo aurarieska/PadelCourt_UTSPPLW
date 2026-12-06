@@ -20,11 +20,13 @@
 
             @auth
                 @php $jumlahKeranjang = \App\Models\Keranjang::where('id_pengguna', auth()->id())->count(); @endphp
-                <a href="{{ route('pelanggan.dashboard') }}" class="{{ request()->routeIs('pelanggan.dashboard') ? 'text-teal-700' : 'hover:text-teal-700' }}">Akun</a>
-                <a href="{{ route('pelanggan.pesanan.index') }}" class="{{ request()->routeIs('pelanggan.pesanan.*') ? 'text-teal-700' : 'hover:text-teal-700' }}">Pesanan Saya</a>
+                <a href="{{ route('pelanggan.dashboard') }}" class="{{ request()->routeIs('pelanggan.dashboard') ? 'text-teal-700' : 'hover:text-teal-700' }}">Dashboard</a>
                 <a href="{{ route('pelanggan.keranjang.index') }}" class="{{ request()->routeIs('pelanggan.keranjang.*') ? 'text-teal-700' : 'hover:text-teal-700' }}">
                     Keranjang @if ($jumlahKeranjang) <span class="ml-1 rounded-full bg-teal-700 px-2 py-0.5 text-xs text-white">{{ $jumlahKeranjang }}</span> @endif
                 </a>
+                <a href="{{ route('pelanggan.pesanan.index') }}" class="{{ request()->routeIs('pelanggan.pesanan.*') ? 'text-teal-700' : 'hover:text-teal-700' }}">Pesanan Saya</a>
+                <a href="{{ route('pelanggan.reschedule.index') }}" class="{{ request()->routeIs('pelanggan.reschedule.*') ? 'text-teal-700' : 'hover:text-teal-700' }}">Reschedule</a>
+                <a href="{{ route('pelanggan.profil.index') }}" class="{{ request()->routeIs('pelanggan.profil.*') ? 'text-teal-700' : 'hover:text-teal-700' }}">Profil</a>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
                     <button class="text-red-600 hover:underline">Keluar ({{ auth()->user()->nama_pengguna }})</button>

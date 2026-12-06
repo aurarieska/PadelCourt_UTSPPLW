@@ -2,7 +2,6 @@
 <?php
 
 use App\Http\Controllers\Admin\JenisLapanganController;
-use App\Http\Controllers\Admin\VerifikasiController;
 use App\Http\Controllers\RegistrasiController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\LapanganController;
@@ -19,6 +18,11 @@ use App\Http\Controllers\Admin\AlatController;
 use App\Http\Controllers\Admin\LaporanController;
 use App\Http\Controllers\Admin\PenjualanController;
 use App\Http\Controllers\Admin\RestockController;
+use App\Http\Controllers\ProfilController;
+use App\Http\Controllers\Admin\JadwalController;
+use App\Http\Controllers\Admin\RescheduleController as AdminRescheduleController;
+use App\Http\Controllers\MidtransNotifikasiController;
+use App\Http\Controllers\Pelanggan\RescheduleController as PelangganRescheduleController;
 
 Route::get('/', function () {
     if (auth()->check() && auth()->user()->isAdmin()) {
@@ -39,6 +43,9 @@ Route::middleware('guest')->group(function () {
 Route::post('/logout', [AuthController::class, 'logout'])
     ->middleware('auth')
     ->name('logout');
+
+// ===== Webhook Midtrans (tanpa login, tanpa CSRF; dicek lewat signature_key) =====
+Route::post('/midtrans/notifikasi', MidtransNotifikasiController::class)->name('midtrans.notifikasi');
 
 // Katalog
 Route::get('/katalog', [KatalogController::class, 'index'])->name('katalog.index');
@@ -68,10 +75,15 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
         ->except(['show'])
         ->parameters(['jenis-lapangan' => 'jenis']);
 
-    // T2 Verifikasi pembayaran
-    Route::get('/verifikasi', [VerifikasiController::class, 'index'])->name('verifikasi.index');
-    Route::patch('/verifikasi/{pesanan}/setujui', [VerifikasiController::class, 'setujui'])->name('verifikasi.setujui');
-    Route::patch('/verifikasi/{pesanan}/tolak', [VerifikasiController::class, 'tolak'])->name('verifikasi.tolak');
+    // Profil admin
+    Route::get('/profil', [ProfilController::class, 'index'])->name('profil.index');
+    Route::put('/profil', [ProfilController::class, 'updateIdentitas'])->name('profil.identitas');
+    Route::put('/profil/password', [ProfilController::class, 'updatePassword'])->name('profil.password');
+
+    Route::get('/jadwal', [JadwalController::class, 'index'])->name('jadwal.index');
+    Route::get('/reschedule', [AdminRescheduleController::class, 'index'])->name('reschedule.index');
+    Route::patch('/reschedule/{reschedule}/setujui', [AdminRescheduleController::class, 'setujui'])->name('reschedule.setujui');
+    Route::patch('/reschedule/{reschedule}/tolak', [AdminRescheduleController::class, 'tolak'])->name('reschedule.tolak');
 
     // M3 Alat
     Route::resource('alat', AlatController::class)->except(['show']);
@@ -104,4 +116,15 @@ Route::middleware(['auth', 'role:pelanggan'])->name('pelanggan.')->group(functio
     Route::get('/pesanan-saya/{pesanan}', [PemesananController::class, 'show'])->name('pesanan.show');
     Route::post('/pesanan-saya/{pesanan}/bayar', [PemesananController::class, 'bayar'])->name('pesanan.bayar');
     Route::patch('/pesanan-saya/{pesanan}/batal', [PemesananController::class, 'batal'])->name('pesanan.batal');
+
+    // Profil pelanggan
+    Route::get('/profil', [ProfilController::class, 'index'])->name('profil.index');
+    Route::put('/profil', [ProfilController::class, 'updateIdentitas'])->name('profil.identitas');
+    Route::put('/profil/password', [ProfilController::class, 'updatePassword'])->name('profil.password');
+
+    Route::get('/pesanan-saya/{pesanan}/cek', [PemesananController::class, 'cek'])->name('pesanan.cek');
+    Route::get('/reschedule', [PelangganRescheduleController::class, 'index'])->name('reschedule.index');
+    Route::get('/reschedule/ketersediaan', [PelangganRescheduleController::class, 'ketersediaan'])->name('reschedule.ketersediaan');
+    Route::get('/pesanan-saya/{pesanan}/reschedule', [PelangganRescheduleController::class, 'create'])->name('reschedule.create');
+    Route::post('/pesanan-saya/{pesanan}/reschedule', [PelangganRescheduleController::class, 'store'])->name('reschedule.store');
 });

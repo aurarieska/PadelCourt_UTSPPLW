@@ -5,11 +5,11 @@ namespace App\Http\Controllers\Pelanggan;
 use App\Http\Controllers\Controller;
 use App\Models\Keranjang;
 use App\Models\Pesanan;
-use App\Models\Transaksi;
+use App\Services\MidtransService;
 use Carbon\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -17,7 +17,7 @@ use Illuminate\View\View;
 
 /**
  * T1 - Pemesanan daring (header-detail, disimpan dengan DB::transaction()).
- * Alur: keranjang -> checkout -> unggah bukti -> (admin memverifikasi di T2).
+ * Alur: keranjang -> checkout -> bayar lewat Midtrans Snap -> lunas otomatis (webhook / cek status).
  */
 class PemesananController extends Controller
 {
@@ -45,7 +45,7 @@ class PemesananController extends Controller
                     'no_telepon_pemesan' => $user->no_telepon,
                     'jenis_pesanan' => 'daring',
                     'tanggal_pesan' => now(),
-                    'batas_bayar' => now()->addMinutes(30),
+                    'batas_bayar' => now()->addMinutes((int) config('midtrans.batas_bayar_menit', 30)),
                     'total_harga' => $item->sum('harga_satuan'),
                     'status_pesanan' => Pesanan::STATUS_MENUNGGU_PEMBAYARAN,
                 ]);
@@ -84,55 +84,103 @@ class PemesananController extends Controller
     public function show(Pesanan $pesanan): View
     {
         $this->pastikanMilikSaya($pesanan);
-        $pesanan->load(['detail.lapangan', 'transaksi']);
+        $pesanan->load(['detail.lapangan', 'transaksi', 'reschedule.detail']);
 
-        return view('pesanan.show', compact('pesanan'));
+        return view('pesanan.show', [
+            'pesanan' => $pesanan,
+            'alasanTidakBisaReschedule' => $pesanan->alasanTidakBisaReschedule(),
+        ]);
     }
 
-    public function bayar(Request $request, Pesanan $pesanan): RedirectResponse
+    /**
+     * Membuat (atau memakai ulang) Snap token. Dipanggil lewat fetch() dari tombol "Bayar sekarang".
+     * Satu pesanan = satu order_id di Midtrans, jadi token disimpan dan dipakai ulang.
+     */
+    public function bayar(Pesanan $pesanan, MidtransService $midtrans): JsonResponse
     {
         $this->pastikanMilikSaya($pesanan);
 
-        $request->validate(
-            ['bukti' => 'required|image|mimes:jpg,jpeg,png|max:5120'],
-            ['bukti.required' => 'Bukti pembayaran wajib diunggah.', 'bukti.image' => 'Berkas harus berupa gambar.',
-             'bukti.mimes' => 'Format harus JPG atau PNG.', 'bukti.max' => 'Ukuran maksimal 5 MB.']
-        );
+        if (! $midtrans->terkonfigurasi()) {
+            return response()->json(['pesan' => 'Pembayaran online belum dikonfigurasi. Hubungi admin.'], 503);
+        }
 
-        $nama = $request->file('bukti')->hashName();
+        try {
+            $hasil = DB::transaction(function () use ($pesanan, $midtrans) {
+                $p = Pesanan::lockForUpdate()->findOrFail($pesanan->id_pesanan);
 
-        $pesan = DB::transaction(function () use ($pesanan, $request, $nama) {
-            $p = Pesanan::lockForUpdate()->findOrFail($pesanan->id_pesanan);
+                if ($p->status_pesanan !== Pesanan::STATUS_MENUNGGU_PEMBAYARAN) {
+                    return ['pesan' => 'Pesanan ini tidak dapat dibayar lagi.'];
+                }
+                // Sisakan minimal 1 menit agar kedaluwarsa Midtrans tidak melewati batas_bayar
+                if ($p->batas_bayar && now()->addMinute()->greaterThan($p->batas_bayar)) {
+                    return ['pesan' => 'Batas waktu pembayaran sudah lewat.'];
+                }
 
-            if ($p->status_pesanan !== Pesanan::STATUS_MENUNGGU_PEMBAYARAN) {
-                return 'Pesanan ini tidak dapat dibayar lagi.';
-            }
-            if ($p->batas_bayar && $p->batas_bayar->isPast()) {
-                return 'Batas waktu pembayaran sudah lewat.';
-            }
+                if (! $p->snap_token) {
+                    $p->update(['snap_token' => $midtrans->buatSnapToken($p)]);
+                }
 
-            $request->file('bukti')->storeAs('bukti', $nama, 'public');
+                return ['token' => $p->snap_token];
+            });
+        } catch (\Throwable $e) {
+            report($e);
 
-            Transaksi::create([
-                'id_pesanan' => $p->id_pesanan,
-                'tanggal_bayar' => now(),
-                'metode_pembayaran' => 'QRIS',
-                'jumlah_bayar' => $p->total_harga,
-                'bukti_bayar' => $nama,
-            ]);
-            $p->update(['status_pesanan' => Pesanan::STATUS_MENUNGGU_VERIFIKASI]);
+            return response()->json(['pesan' => 'Gagal menghubungi layanan pembayaran. Coba lagi beberapa saat.'], 502);
+        }
 
-            return null;
-        });
-
-        return $pesan
-            ? back()->with('galat', $pesan)
-            : back()->with('sukses', 'Bukti terkirim. Menunggu verifikasi admin.');
+        return isset($hasil['token'])
+            ? response()->json($hasil)
+            : response()->json($hasil, 422);
     }
 
-    public function batal(Pesanan $pesanan): RedirectResponse
+    /**
+     * Sinkronisasi lewat Status API. Dipanggil saat pelanggan kembali dari Midtrans
+     * (callbacks.finish / popup ditutup) atau lewat tombol "Cek status pembayaran".
+     */
+    public function cek(Pesanan $pesanan, MidtransService $midtrans): RedirectResponse
     {
         $this->pastikanMilikSaya($pesanan);
+        $kembali = redirect()->route('pelanggan.pesanan.show', $pesanan);
+
+        if ($pesanan->status_pesanan !== Pesanan::STATUS_MENUNGGU_PEMBAYARAN) {
+            return $kembali;
+        }
+
+        try {
+            $hasil = $midtrans->sinkronkan($pesanan);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $kembali->with('galat', 'Status pembayaran belum dapat diperiksa. Coba lagi beberapa saat.');
+        }
+
+        return match ($hasil) {
+            MidtransService::HASIL_LUNAS => $kembali->with('sukses', 'Pembayaran berhasil. Pesanan Anda sudah lunas.'),
+            MidtransService::HASIL_BATAL => $kembali->with('galat', 'Pembayaran tidak berhasil atau kedaluwarsa. Pesanan dibatalkan.'),
+            MidtransService::HASIL_PENDING => $kembali->with('galat', 'Pembayaran belum diterima. Selesaikan pembayaran lalu cek status lagi.'),
+            default => $kembali->with('galat', 'Belum ada pembayaran untuk pesanan ini. Klik "Bayar sekarang".'),
+        };
+    }
+
+    public function batal(Pesanan $pesanan, MidtransService $midtrans): RedirectResponse
+    {
+        $this->pastikanMilikSaya($pesanan);
+
+        // ===== Midtrans =====
+        // Cek dulu ke Midtrans: jangan membatalkan pesanan yang ternyata sudah dibayar
+        if ($pesanan->snap_token && $pesanan->status_pesanan === Pesanan::STATUS_MENUNGGU_PEMBAYARAN) {
+            try {
+                $hasil = $midtrans->sinkronkan($pesanan);
+            } catch (\Throwable $e) {
+                report($e);
+
+                return back()->with('galat', 'Status pembayaran belum dapat diperiksa. Coba batalkan lagi beberapa saat.');
+            }
+
+            if ($hasil === MidtransService::HASIL_LUNAS) {
+                return back()->with('galat', 'Pembayaran pesanan ini sudah diterima, jadi tidak dapat dibatalkan.');
+            }
+        }
 
         $berhasil = DB::transaction(function () use ($pesanan) {
             $p = Pesanan::lockForUpdate()->findOrFail($pesanan->id_pesanan);
@@ -146,6 +194,10 @@ class PemesananController extends Controller
 
             return true;
         });
+
+        if ($berhasil && $pesanan->snap_token) {
+            $midtrans->kedaluwarsakan($pesanan->kode_pesanan);
+        }
 
         return $berhasil
             ? back()->with('sukses', 'Pesanan dibatalkan.')

@@ -1,0 +1,10 @@
+Gambar bawaan lapangan: padel.jpg  (dipakai untuk ketiga lapangan seeder)
+
+Judul   : Padel court with net and a bit of the cage (Ledap Arena, Sollentuna, Sweden)
+Pembuat : Oskar Hagberg (@knosk)
+Sumber  : https://unsplash.com/photos/3sSbRisCnmE
+Lisensi : Unsplash License (bebas dipakai, termasuk komersial, tanpa izin; atribusi dihargai)
+          https://unsplash.com/license
+
+Cara memasang: unduh dari link sumber (tombol "Download free"), ganti nama menjadi padel.jpg,
+lalu simpan di folder ini (public/images/lapangan/padel.jpg). Lihat PANDUAN_ORANG_1.md bagian 4.

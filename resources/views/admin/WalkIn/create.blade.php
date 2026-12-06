@@ -139,8 +139,8 @@
     <div class="flex items-center justify-between">
         <div>
             <p class="text-xs font-semibold text-slate-600">Metode Pembayaran</p>
-            <div class="mt-2 inline-grid grid-cols-2 gap-1 rounded-xl bg-slate-200/70 p-1">
-                @foreach (['tunai' => 'Tunai', 'QRIS' => 'QRIS'] as $nilai => $label)
+            <div class="mt-2 inline-grid grid-cols-1 gap-1 rounded-xl bg-slate-200/70 p-1">
+                @foreach (['tunai' => 'Tunai'] as $nilai => $label)
                 <label class="cursor-pointer">
                     <input type="radio" name="metode_pembayaran" value="{{ $nilai }}" class="peer sr-only"
                         @checked(old('metode_pembayaran', 'tunai' )===$nilai)>

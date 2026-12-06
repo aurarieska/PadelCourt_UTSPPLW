@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Penjualan;
 use App\Models\Pesanan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -11,10 +12,10 @@ use Illuminate\View\View;
 
 class PesananController extends Controller
 {
-    // Kunci tab di URL = status di database 
+    // Kunci tab di URL = status di database
     private const TAB = [
         'semua' => null,
-        'menunggu-verifikasi' => Pesanan::STATUS_MENUNGGU_VERIFIKASI,
+        'menunggu-pembayaran' => Pesanan::STATUS_MENUNGGU_PEMBAYARAN,
         'terverifikasi' => Pesanan::STATUS_TERVERIFIKASI,
         'selesai' => Pesanan::STATUS_SELESAI,
         'batal' => Pesanan::STATUS_BATAL,
@@ -27,7 +28,7 @@ class PesananController extends Controller
             $tab = 'semua';
         }
 
-        // Tanggal yang formatnya tidak valid diabaikan 
+        // Tanggal yang formatnya tidak valid diabaikan
         $tanggal = $request->query('tanggal');
         if ($tanggal && Validator::make(['t' => $tanggal], ['t' => 'date_format:Y-m-d'])->fails()) {
             $tanggal = null;
@@ -46,9 +47,15 @@ class PesananController extends Controller
 
     public function show(Pesanan $pesanan): View
     {
-        $pesanan->load(['detail.lapangan', 'transaksi.admin']);
+        $pesanan->load(['detail.lapangan', 'transaksi.admin', 'reschedule.detail', 'reschedule.admin']);
 
-        return view('admin.pesanan.show', compact('pesanan'));
+        // Alat yang dijual dalam pesanan ini (tabel penjualan.id_pesanan)
+        $penjualanAlat = Penjualan::with(['detail.alat', 'admin'])
+            ->where('id_pesanan', $pesanan->id_pesanan)
+            ->orderBy('tanggal_jual')
+            ->get();
+
+        return view('admin.pesanan.show', compact('pesanan', 'penjualanAlat'));
     }
 
     // Hanya pesanan terverifikasi, dan hanya setelah seluruh waktu bermain berakhir
@@ -58,6 +65,10 @@ class PesananController extends Controller
 
         if ($pesanan->status_pesanan !== Pesanan::STATUS_TERVERIFIKASI) {
             return back()->with('galat', 'Hanya pesanan berstatus terverifikasi yang dapat ditandai selesai.');
+        }
+
+        if ($pesanan->punyaRescheduleMenunggu()) {
+            return back()->with('galat', 'Pesanan ini masih punya permintaan reschedule yang menunggu. Setujui atau tolak dulu di menu Kelola Reschedule.');
         }
 
         if (! $pesanan->sudahBerakhir()) {

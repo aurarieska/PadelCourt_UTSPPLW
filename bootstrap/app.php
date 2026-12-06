@@ -15,6 +15,9 @@ return Application::configure(basePath: dirname(__DIR__))
     $middleware->alias([
         'role' => \App\Http\Middleware\CekRole::class,
         ]);
+
+    // Webhook Midtrans dikirim server-ke-server tanpa token CSRF; keasliannya dicek lewat signature_key
+    $middleware->preventRequestForgery(except: ['midtrans/notifikasi']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

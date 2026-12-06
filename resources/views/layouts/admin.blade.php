@@ -19,14 +19,15 @@
         ['Dashboard', 'admin.dashboard', 'admin.dashboard', 'layout-dashboard'],
         ['Lapangan', 'admin.lapangan.index', 'admin.lapangan.*', 'trophy'],
         ['Jadwal', 'admin.jadwal.index', 'admin.jadwal.*', 'calendar'],
-        ['Verifikasi', 'admin.verifikasi.index', 'admin.verifikasi.*', 'badge-check'],
+        ['Kelola Reschedule', 'admin.reschedule.index', 'admin.reschedule.*', 'calendar-clock'],
         ['Pesanan Walk-in', 'admin.walkin.create', 'admin.walkin.*', 'user-plus'],
         ['Semua Pesanan', 'admin.pesanan.index', 'admin.pesanan.*', 'clipboard-list'],
         ['Jenis Lapangan', 'admin.jenis-lapangan.index', 'admin.jenis-lapangan.*', 'tags'],
         ['Alat', 'admin.alat.index', 'admin.alat.*', 'package'],
         ['Penjualan Alat', 'admin.penjualan.index', 'admin.penjualan.*', 'shopping-cart'],
-        ['Restock', 'admin.restock.index', 'admin.restock.*', 'truck'],
+        ['Kelola Stok', 'admin.restock.index', 'admin.restock.*', 'boxes'],
         ['Laporan', 'admin.laporan.index', 'admin.laporan.*', 'bar-chart-3'],
+        ['Profil', 'admin.profil.index', 'admin.profil.*', 'user-round'],
 
     ];
 @endphp
@@ -66,7 +67,7 @@
     <div class="ml-64 min-h-screen flex-1">
         <header class="flex h-16 items-center justify-between border-b border-slate-100 bg-white px-8">
             <span class="font-semibold">{{ config('app.name') }} Admin</span>
-            <div class="flex items-center gap-3">
+            <a href="{{ route('admin.profil.index') }}" title="Profil" class="flex items-center gap-3 rounded-xl px-2 py-1 hover:bg-slate-50">
                 <div class="text-right">
                     <p class="text-sm font-semibold leading-none">{{ auth()->user()->nama_pengguna }}</p>
                     <p class="mt-1 text-xs text-slate-500">Administrator</p>
@@ -74,7 +75,7 @@
                 <div class="flex h-10 w-10 items-center justify-center rounded-full bg-teal-700 text-white">
                     <i data-lucide="user" class="h-5 w-5"></i>
                 </div>
-            </div>
+            </a>
         </header>
 
         <main class="p-8">

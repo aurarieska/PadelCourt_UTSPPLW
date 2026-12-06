@@ -1,10 +1,13 @@
 @extends('layouts.admin')
 
-@section('title', 'Restock Baru')
+@section('title', 'Tambah Stok')
 
 @section('content')
 <div class="mb-6 flex items-center justify-between">
-    <h1 class="text-2xl font-extrabold">Restock Baru</h1>
+    <div>
+        <h1 class="text-2xl font-extrabold">Tambah Stok</h1>
+        <p class="mt-1 text-sm text-slate-500">Catat barang masuk (restock). Stok alat langsung bertambah.</p>
+    </div>
     <a href="{{ route('admin.restock.index') }}" class="text-sm font-semibold text-teal-700 hover:underline">&larr; Kembali</a>
 </div>
 
@@ -15,7 +18,7 @@
     <select id="id_alat" name="id_alat" class="mt-2 w-full rounded-xl border bg-slate-50 px-4 py-3 text-sm {{ $errors->has('id_alat') ? 'border-red-500' : 'border-slate-200' }}">
         <option value="">Pilih alat</option>
         @foreach ($daftarAlat as $a)
-            <option value="{{ $a->id_alat }}" @selected(old('id_alat') == $a->id_alat)>{{ $a->nama_alat }} (stok {{ $a->stok }})</option>
+            <option value="{{ $a->id_alat }}" @selected(old('id_alat', $dipilih) == $a->id_alat)>{{ $a->nama_alat }} (stok {{ $a->stok }})</option>
         @endforeach
     </select>
     @error('id_alat') <p class="mt-1 text-xs text-red-600">{{ $message }}</p> @enderror

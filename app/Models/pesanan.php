@@ -11,8 +11,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Pesanan extends Model
 {
     public const STATUS_MENUNGGU_PEMBAYARAN = 'menunggu pembayaran';
+    // ===== Midtrans =====
     public const STATUS_MENUNGGU_VERIFIKASI = 'menunggu verifikasi';
-    public const STATUS_TERVERIFIKASI = 'terverifikasi';
+    public const STATUS_TERVERIFIKASI = 'terverifikasi'; // artinya LUNAS
     public const STATUS_SELESAI = 'selesai';
     public const STATUS_BATAL = 'batal';
 
@@ -32,6 +33,8 @@ class Pesanan extends Model
         'status_pesanan',
         'alasan_batal',
         'catatan_batal',
+        // ===== Midtrans =====
+        'snap_token',
     ];
 
     protected function casts(): array
@@ -57,7 +60,7 @@ class Pesanan extends Model
         return $this->hasOne(Transaksi::class, 'id_pesanan', 'id_pesanan');
     }
 
-    // Waktu berakhirnya sesi paling akhir 
+    // Waktu berakhirnya sesi paling akhir
     public function waktuSelesaiBermain(): ?Carbon
     {
         return $this->detail
@@ -70,5 +73,48 @@ class Pesanan extends Model
         $akhir = $this->waktuSelesaiBermain();
 
         return $akhir !== null && now()->greaterThanOrEqualTo($akhir);
+    }
+    
+    public function reschedule(): HasMany
+    {
+        return $this->hasMany(Reschedule::class, 'id_pesanan', 'id_pesanan');
+    }
+
+    // C8: selama ada permintaan menunggu, pesanan tidak boleh ditandai selesai
+    public function punyaRescheduleMenunggu(): bool
+    {
+        return $this->reschedule()->where('status', Reschedule::STATUS_MENUNGGU)->exists();
+    }
+
+    // C4: kuota habis bila sudah ada permintaan menunggu/disetujui (yang ditolak tidak dihitung)
+    public function kuotaRescheduleHabis(): bool
+    {
+        return $this->reschedule()->whereIn('status', Reschedule::STATUS_KUOTA)->exists();
+    }
+
+    /**
+     * Alasan pesanan TIDAK bisa di-reschedule, atau null bila boleh.
+     * Aturan H-1 (C3) dicek per sesi yang dipilih di controller.
+     */
+    public function alasanTidakBisaReschedule(): ?string
+    {
+        if ($this->jenis_pesanan !== 'daring') {
+            return 'Reschedule hanya untuk pesanan daring.';
+        }
+        if ($this->status_pesanan !== self::STATUS_TERVERIFIKASI) {
+            return 'Reschedule hanya bisa diajukan untuk pesanan yang sudah dibayar (lunas) dan belum selesai.';
+        }
+        if ($this->kuotaRescheduleHabis()) {
+            return 'Pesanan ini sudah pernah mengajukan reschedule. Kuota reschedule hanya 1 kali per pesanan.';
+        }
+
+        $adaSesiH1 = $this->detail()->where('aktif', true)
+            ->where('tanggal_main', '>', today()->toDateString())
+            ->exists();
+        if (! $adaSesiH1) {
+            return 'Reschedule paling lambat diajukan H-1 (sehari sebelum tanggal main).';
+        }
+
+        return null;
     }
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Lapangan;
 use App\Models\Pesanan;
+use App\Models\Reschedule;
 use App\Models\Transaksi;
 use Illuminate\View\View;
 
@@ -20,7 +21,9 @@ class DashboardController extends Controller
         return view('admin.dashboard', [
             'totalPendapatan' => $totalPendapatan,
             'jumlahPesanan' => Pesanan::count(),
-            'menungguVerifikasi' => Pesanan::where('status_pesanan', Pesanan::STATUS_MENUNGGU_VERIFIKASI)->count(),
+            // ===== kartu 'Menunggu Verifikasi' diganti (verifikasi manual sudah dihapus) =====
+            'menungguPembayaran' => Pesanan::where('status_pesanan', Pesanan::STATUS_MENUNGGU_PEMBAYARAN)->count(),
+            'rescheduleMenunggu' => Reschedule::where('status', Reschedule::STATUS_MENUNGGU)->count(),
             'lapanganAktif' => Lapangan::aktif()->count(),
             'pesananTerbaru' => Pesanan::orderByDesc('tanggal_pesan')->limit(5)->get(),
         ]);
