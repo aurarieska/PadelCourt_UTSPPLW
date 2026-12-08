@@ -1,0 +1,40 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8080:10000"
+    env_file:
+      - .env
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_URL: http://localhost:8080
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_DATABASE: padelcourt
+      DB_USERNAME: postgres
+      DB_PASSWORD: rahasia
+      LOG_CHANNEL: stderr
+      RUN_SEED: "true"
+      SESSION_COOKIE: padelcourt_docker_session
+      SESSION_SAME_SITE: lax
+      SESSION_SECURE_COOKIE: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: padelcourt
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: rahasia
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d padelcourt"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+volumes:
+  pgdata:
