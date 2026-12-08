@@ -23,6 +23,8 @@ use App\Http\Controllers\Admin\JadwalController;
 use App\Http\Controllers\Admin\RescheduleController as AdminRescheduleController;
 use App\Http\Controllers\MidtransNotifikasiController;
 use App\Http\Controllers\Pelanggan\RescheduleController as PelangganRescheduleController;
+use App\Http\Controllers\Admin\UlasanController as AdminUlasanController;
+use App\Http\Controllers\Pelanggan\UlasanController as PelangganUlasanController;
 
 Route::get('/', function () {
     if (auth()->check() && auth()->user()->isAdmin()) {
@@ -97,6 +99,11 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     // Laporan Query Builder
     Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
 
+    // Rating & ulasan pelanggan
+    Route::get('/ulasan', [AdminUlasanController::class, 'index'])->name('ulasan.index');
+    Route::get('/ulasan/{ulasan}', [AdminUlasanController::class, 'show'])->name('ulasan.show');
+    Route::put('/ulasan/{ulasan}/balas', [AdminUlasanController::class, 'balas'])->name('ulasan.balas');
+
 });
 
 // Area pelanggan
@@ -127,4 +134,8 @@ Route::middleware(['auth', 'role:pelanggan'])->name('pelanggan.')->group(functio
     Route::get('/reschedule/ketersediaan', [PelangganRescheduleController::class, 'ketersediaan'])->name('reschedule.ketersediaan');
     Route::get('/pesanan-saya/{pesanan}/reschedule', [PelangganRescheduleController::class, 'create'])->name('reschedule.create');
     Route::post('/pesanan-saya/{pesanan}/reschedule', [PelangganRescheduleController::class, 'store'])->name('reschedule.store');
+
+    // Rating & ulasan untuk pesanan yang sudah selesai
+    Route::get('/pesanan-saya/{pesanan}/ulasan', [PelangganUlasanController::class, 'create'])->name('ulasan.create');
+    Route::post('/pesanan-saya/{pesanan}/ulasan', [PelangganUlasanController::class, 'store'])->name('ulasan.store');
 });

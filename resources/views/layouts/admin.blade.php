@@ -22,6 +22,7 @@
         ['Kelola Reschedule', 'admin.reschedule.index', 'admin.reschedule.*', 'calendar-clock'],
         ['Pesanan Walk-in', 'admin.walkin.create', 'admin.walkin.*', 'user-plus'],
         ['Semua Pesanan', 'admin.pesanan.index', 'admin.pesanan.*', 'clipboard-list'],
+        ['Rating & Ulasan', 'admin.ulasan.index', 'admin.ulasan.*', 'star'],
         ['Jenis Lapangan', 'admin.jenis-lapangan.index', 'admin.jenis-lapangan.*', 'tags'],
         ['Alat', 'admin.alat.index', 'admin.alat.*', 'package'],
         ['Penjualan Alat', 'admin.penjualan.index', 'admin.penjualan.*', 'shopping-cart'],
@@ -45,7 +46,7 @@
             </div>
         </div>
 
-        <nav class="flex-1 space-y-1 px-4">
+        <nav class="flex-1 space-y-1 overflow-y-auto px-4">
             @foreach ($menu as [$label, $rute, $pola, $ikon])
                 <a href="{{ Route::has($rute) ? route($rute) : '#' }}"
                    class="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold

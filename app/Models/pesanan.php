@@ -60,6 +60,11 @@ class Pesanan extends Model
         return $this->hasOne(Transaksi::class, 'id_pesanan', 'id_pesanan');
     }
 
+    public function ulasan(): HasOne
+    {
+        return $this->hasOne(Ulasan::class, 'id_pesanan', 'id_pesanan');
+    }
+
     // Waktu berakhirnya sesi paling akhir
     public function waktuSelesaiBermain(): ?Carbon
     {
@@ -116,5 +121,34 @@ class Pesanan extends Model
         }
 
         return null;
+    }
+
+    /**
+     * Alasan pesanan TIDAK bisa diberi rating, atau null bila boleh.
+     * Syarat: pesanan daring, sudah ditandai selesai oleh admin, dan belum pernah diulas.
+     * Kepemilikan pesanan dicek di controller.
+     */
+    public function alasanTidakBisaDiulas(): ?string
+    {
+        if ($this->jenis_pesanan !== 'daring') {
+            return 'Rating hanya bisa diberikan untuk pesanan daring.';
+        }
+        if ($this->status_pesanan !== self::STATUS_SELESAI) {
+            return 'Rating hanya bisa diberikan setelah pesanan ditandai selesai oleh admin.';
+        }
+
+        $sudahDiulas = $this->relationLoaded('ulasan')
+            ? $this->ulasan !== null
+            : $this->ulasan()->exists();
+        if ($sudahDiulas) {
+            return 'Pesanan ini sudah pernah diberi rating. Satu pesanan hanya boleh punya satu ulasan.';
+        }
+
+        return null;
+    }
+
+    public function bisaDiulas(): bool
+    {
+        return $this->alasanTidakBisaDiulas() === null;
     }
 }

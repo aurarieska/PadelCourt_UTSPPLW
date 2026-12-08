@@ -75,7 +75,7 @@ class PemesananController extends Controller
 
     public function index(): View
     {
-        $pesanan = Pesanan::withCount('detail')->where('id_pengguna', Auth::id())
+        $pesanan = Pesanan::with('ulasan')->withCount('detail')->where('id_pengguna', Auth::id())
             ->orderByDesc('tanggal_pesan')->paginate(10);
 
         return view('pesanan.index', compact('pesanan'));
@@ -84,7 +84,7 @@ class PemesananController extends Controller
     public function show(Pesanan $pesanan): View
     {
         $this->pastikanMilikSaya($pesanan);
-        $pesanan->load(['detail.lapangan', 'transaksi', 'reschedule.detail']);
+        $pesanan->load(['detail.lapangan', 'transaksi', 'reschedule.detail', 'ulasan']);
 
         return view('pesanan.show', [
             'pesanan' => $pesanan,
