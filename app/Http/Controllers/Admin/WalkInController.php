@@ -23,7 +23,7 @@ class WalkInController extends Controller
 {
     public function create(): View
     {
-        return view('admin.walkin.create', [
+        return view('admin.WalkIn.create', [
             'lapangan' => Lapangan::aktif()->orderBy('id_lapangan')
                 ->get(['id_lapangan', 'nama_lapangan', 'harga_per_sesi']),
             'jam' => DetailPesanan::jamSesi(),
@@ -63,7 +63,7 @@ class WalkInController extends Controller
             ->values();
 
         try {
-            // Semua langkah di bawah berhasil bersama atau dibatalkan bersama 
+            // Semua langkah di bawah berhasil bersama atau dibatalkan bersama
             $pesanan = DB::transaction(function () use ($request, $items) {
                 $lapangan = Lapangan::aktif()
                     ->whereIn('id_lapangan', $items->pluck('id_lapangan')->unique())
@@ -79,7 +79,7 @@ class WalkInController extends Controller
                     }
                 }
 
-                // 2. Cek ulang jadwal bentrok 
+                // 2. Cek ulang jadwal bentrok
                 foreach ($items as $i) {
                     $bentrok = DetailPesanan::where('aktif', true)
                         ->where('id_lapangan', $i['id_lapangan'])
